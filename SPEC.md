@@ -1,4 +1,4 @@
-<!-- Exported from the living spec at https://claude.ai/artifact/2og4z1HiFMu5N3RLX3BVci on 2026-11-16 (doc rev 136). The doc is the source of truth; edit there and re-export. The two diagrams (architecture, roadmap) do not export; the phase table in Build phases carries the roadmap. -->
+<!-- Exported from the living spec at https://claude.ai/artifact/2og4z1HiFMu5N3RLX3BVci on 2026-12-25 (doc rev 137). The doc is the source of truth; edit there and re-export. The two diagrams (architecture, roadmap) do not export; the phase table in Build phases carries the roadmap. -->
 
 # Jyotish AI Engine — Full Build Spec
 
@@ -20,7 +20,18 @@ Excluded by design, so nobody wonders later: Prashna (horary), Muhurta (election
 
 Eight layers, each pure and testable on its own; data flows down, the uncertainty layer stamps every later finding with a stability, and the validation layer feeds calibrated weights back into scoring.
 
-&#91;embedded content: engine architecture · 8 layers, 2 feedback paths\]
+*Diagram: Eight layers; uncertainty stamps stability, validation re-weights scoring (engine architecture · 8 layers, 2 feedback paths)*
+
+Layer 1 · Astronomical core · Swiss Ephemeris, Lahiri ayanamsa, true nodes · Lagna, 16 vargas, nakshatras, special lagnas\
+Layer 1b · Rectification and uncertainty · Birth-time posterior from known events · 200 samples × 3 ayanamsas × 2 house systems\
+Layer 2 · Feature engine · Dignity, lordship, aspects, Shadbala, Ashtakavarga · Dispositor chains, Navatara, Jaimini, KP, Sudarshana\
+Layer 3 · Knowledge graph · Planets, houses, signs, nakshatras as nodes · Rules and yogas from versioned YAML, by school\
+Layer 4 · Time engine · Vimshottari to 5 levels, Chara, Yogini dashas · Transits filtered by Ashtakavarga, Varshaphal\
+Layer 5 · Scoring and inference · 19 life areas, confluence count, Bhavat Bhavam · Weighted score × stability, confidence, dominance\
+Layer 6 · Validation and learning · Shuffled and covariate baselines, decoy test · Weights re-estimated from measured hit rates\
+Layer 7 · Narration · LLM reads scored JSON plus retrieved shlokas · Cites rule ids, orders by stability; never reads the raw chart\
+re-weight\
+stability
 
 Layers 1 to 6 are deterministic: the same birth data always yields the same JSON. The LLM only turns that JSON into language, which is what makes the output auditable and the hallucination surface small.
 
@@ -467,6 +478,27 @@ Licensing: the Sanskrit originals are public domain; most English translations i
 
 **Measured when built.** This three-part question and the two single questions inside it are frozen on the reference chart; the composer's share of the 20 varied first questions (12 of 20 at rev 135) and the sentences per answer are re-measured and reported, not promised.
 
+### The astrologer’s recipe (decided 2026-12-25)
+
+**Why.** On 20 and 21 November the astrologer read the conversation’s answers and was not satisfied: they tell the engine’s method (families, leans, percentiles), not a reading. He gave his own order of reading and asked that the product follow it and be built up from there. The code stands at the shaped answer (rev 136); the review of that batch (docs/review\_2026-11-16\_shaped.md, 17 findings) is open and is parked: the composer stays as the answer for every area that has no recipe yet, and its findings are fixed only where a recipe does not replace the path.
+
+**His order of reading (21 November).** For any question, first the ease of life: the 1st house and its lord, the 9th house and its lord, Gulika, and the Atmakaraka in the D1 and the D9. Then the houses and planets of the question (marriage: the 7th and its lord first, then the 2nd and its lord, Jupiter and Venus). Then the strength and dignity of the prime house and its lord in the D1, and of the same lord in the D9: the house it is in; own, friendly, enemy, exalted or debilitated sign; aspects by benefics and malefics; combust or not; retrograde or not; the nakshatra and its class. Then its dispositors: the lord of its sign and the lord of its nakshatra, and where they stand. Then the verses of BPHS for the lord, the house, the planets in the house and the planets with the lord, given as they are. Each point is set down technically with a plain line beside it, and the plain lines are summed into one plain summary. The same sequence serves every other question.
+
+**Decisions.**
+
+1. **A recipe is data.** `data/recipes/base.yaml` and one file per question (`marriage.yaml` first, `career.yaml` second), under a schema: ordered steps, each naming its subject, its charts, its checks, its dispositors and its verse lookups. A new question is a new file, not new code. The recipes are the astrologer’s to change.
+2. **The sheet is the engine’s.** `jyotish.recipe` runs a recipe on a chart and returns rows: the step, the technical facts with their paths, the verses whose conditions hold, the stability of each fact over the birth-time window, and a plain line of the engine’s own. No model. A fact that changes within the time window (a D9 or D10 house near a boundary) is marked and is not stated to a client.
+3. **How a check reads is written in the recipe, and nothing is weighed beyond it.** Each check names what counts as support and what as strain (own, exalted or a friend’s sign, a benefic’s aspect; an enemy’s or debilitated sign, combustion, a malefic’s aspect), as the astrologer listed them. The summary gives both sides, the prime lord’s rows first. No rule that resolves a conflict between rows or verses is invented: that weighing is the astrologer’s and is captured from his corrections.
+4. **Verses.** `data/verses/bphs.yaml`: chapter, verse, the Sanskrit from a public-domain text with its source and edition recorded, a translation of our own, a condition the engine can evaluate, `client_safe`, and `read_by` (empty until the astrologer has read the verse in his printed edition). A verse is shown only when the engine finds its condition true. A verse of death, loss of a spouse, illness, infertility or sexual conduct is never `client_safe`: it is on the astrologer’s sheet only. The BPHS 24 verse numbers are entered in `scripts/placements.csv`; the rows stay draft.
+5. **The plain words.** One writer call is given the rows and the client-safe verses only, and writes one plain line per row and one summary. The summary uses no astrological term, states no date and nothing a row does not state. Code checks, then one call of the gate checker for the whole reading; if either fails, the engine’s own lines stand. The never-show rules of Layer 8 hold.
+6. **Two faces.** The astrologer’s page shows the sheet: technical facts, verses, plain line, his verdict and his words, stored and exported. The client’s conversation shows the summary; a question with a recipe is answered by it, and one without by the composer.
+7. **Conventions are settings.** `Meta.gulika_point` (start or middle of Saturn’s portion; start by default; BPHS 3; the texts and practice differ) and `Meta.benefic_lens` (natural by default; functional for the ascendant). Mangal dosha is stated on the sheet with the houses it is counted from and is never cancelled by the engine.
+8. **Not in this batch.** Timing (his steps for “when” are not given yet), the weighing of conflicts, remedies, a partner’s chart.
+
+**Open, the astrologer’s to decide.** Gulika’s point; the benefic lens; which cancellations of Mangal dosha he accepts; which side prevails when verses disagree; his steps for timing.
+
+**Measured when built.** The reference chart’s marriage and career sheets are frozen from the reading done by hand on 20 and 21 November; verses matched per chart, the seconds and cost of a reading and the share of readings whose plain words pass are reported, not promised.
+
 ## Data schema — the chart object
 
 One JSON document per chart, versioned by engine release, so a reading can always be reproduced. Top-level keys map one-to-one to the layers. Values below are the reference chart's where the worked example fixes them (karakas, arudhas, dispositors, KP cusp, Ashtakavarga, Shadbala) and illustrative elsewhere (Bhava Bala, scores).
@@ -562,7 +594,19 @@ Licensing, corrected after audit: Swiss Ephemeris — including its Moshier rout
 
 Six phases, each with a gate that must pass before the next starts; week counts are estimates for one engineer plus one astrologer-reviewer working full time.
 
-&#91;embedded content: build roadmap · 6 phases, 5 gates\]
+*Diagram: Six phases over about 44 weeks, each closed by a measurable gate (build roadmap · 6 phases, 5 gates)*
+
+Phase 0 · Astronomical core · weeks 1–4 · Ephemeris, ayanamsa, lagna, 16 vargas, nakshatras, special lagnas, panchanga, birth-time posterior\
+Gate: within 1 arc-second of PyJHora or Maitreya, 1,000 births\
+Phase 1 · Feature engine · weeks 5–10 · Dignity, lordship, aspects, Shadbala, Ashtakavarga, dispositor chains, Navatara, Jaimini, KP, rectification\
+Gate: BPHS and Raman worked examples reproduce exactly\
+Phase 2 · Rules and time · weeks 11–18 · First 100 YAML rules, Vimshottari to 5 levels, Yogini, Chara, transits scored by Ashtakavarga\
+Gate: all rules cited; dasha dates match reference apps\
+Phase 3 · Scoring and narration · weeks 19–26 · Signal lists for 18 areas, confluence and dominance, LLM with citation enforcement\
+Gate: 3 astrologers agree on top areas, 35 of 50 charts\
+Phase 4 · Product and beta · weeks 27–34 · Web app, chart rendering, learner mode, outcome capture, rule library to 300\
+Gate: 500 beta users, 2,000 dated outcomes captured\
+Phase 5 · Validation · weeks 35–44 · Shuffled baseline, timing test, per-rule survival, calibration; results published either way
 
 No phase skips its gate: a scoring layer built on an ephemeris that is 2° off is worthless, and an LLM reading on an unvalidated rule set is the product everyone already has.
 
